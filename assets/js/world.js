@@ -128,32 +128,95 @@ for(let i=0;i<52;i++){
   palm(x,z);
 }
 
-// A more detailed, animated third-person player avatar.
+// Detailed human-style avatar: face, ears, nose, lips, textured hair, layered clothing and articulated limbs.
 const player=new THREE.Group();
-const skin=mat(0x986849), shirt=mat(0x1d5260), trousers=mat(0x202d3b), shoes=mat(0x111719);
-const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.68,5,10),shirt);
-torso.position.y=1.18; torso.castShadow=true; player.add(torso);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.25,20,16),skin);
-head.position.y=1.9; head.castShadow=true; player.add(head);
-const hair=new THREE.Mesh(new THREE.SphereGeometry(.255,16,10,0,Math.PI*2,0,Math.PI*.48),mat(0x171513));
-hair.position.y=2.02; player.add(hair);
-const leftArm=new THREE.Group(), rightArm=new THREE.Group();
-function limb(group,x){
-  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.42,4,8),shirt);
-  upper.position.y=-.25; upper.castShadow=true; group.add(upper);
-  group.position.set(x,1.48,0); player.add(group);
+const skin=mat(0x8b5a3c,.82), skinLight=mat(0xa66f4c,.78), skinDark=mat(0x603b2b,.9);
+const shirt=mat(0x173f50,.82), shirtLight=mat(0x24596b,.8), trousers=mat(0x202936,.9);
+const shoeMat=mat(0x111719,.72), hairMat=mat(0x17120f,.96), hairHighlight=mat(0x29201a,.95);
+const eyeWhite=mat(0xe9e5dc,.5), iris=mat(0x24170f,.4), black=mat(0x100e0d,.4);
+function ellipsoid(parent,material,pos,scale,segments=20){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,segments,16),material);
+  mesh.position.set(...pos); mesh.scale.set(...scale); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
-limb(leftArm,-.43); limb(rightArm,.43);
-const leftLeg=new THREE.Group(), rightLeg=new THREE.Group();
-function leg(group,x){
-  const part=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,4,8),trousers);
-  part.position.y=-.32; part.castShadow=true; group.add(part);
-  const foot=new THREE.Mesh(new THREE.BoxGeometry(.25,.13,.4),shoes);
-  foot.position.set(0,-.61,-.08); group.add(foot);
-  group.position.set(x,.78,0); player.add(group);
+function capsule(parent,material,radius,length,pos){
+  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,length,5,12),material);
+  mesh.position.set(...pos); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
-leg(leftLeg,-.17); leg(rightLeg,.17);
-const shadowRing=new THREE.Mesh(new THREE.CircleGeometry(.66,32),new THREE.MeshBasicMaterial({color:0x65e0d3,transparent:true,opacity:.18}));
+// Legs with shaped thighs, knees, calves and shoes.
+const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();
+function makeLeg(group,x){
+  capsule(group,trousers,.145,.43,[0,-.27,0]);
+  ellipsoid(group,trousers,[0,-.53,0],[.14,.16,.145]);
+  capsule(group,trousers,.115,.37,[0,-.79,.015]);
+  const shoe=ellipsoid(group,shoeMat,[0,-1.04,-.075],[.145,.105,.25]);
+  shoe.rotation.x=-.08;
+  group.position.set(x,.91,0); player.add(group);
+}
+makeLeg(leftLeg,-.18); makeLeg(rightLeg,.18);
+// Natural torso silhouette, shoulders, waist and clothing details.
+ellipsoid(player,shirt,[0,1.31,0],[.36,.48,.205],24);
+ellipsoid(player,shirtLight,[0,1.62,0],[.39,.19,.22],20);
+ellipsoid(player,trousers,[0,.91,0],[.29,.17,.19],20);
+const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.025,8,24),mat(0xc4c9c5));
+collar.position.set(0,1.68,.015); player.add(collar);
+const seamMat=mat(0x527482,.8);
+const seam=new THREE.Mesh(new THREE.BoxGeometry(.012,.34,.012),seamMat);
+seam.position.set(0,1.35,.207); player.add(seam);
+// Articulated arms, elbows, forearms and hands.
+const leftArm=new THREE.Group(),rightArm=new THREE.Group();
+function makeArm(group,x){
+  capsule(group,shirt,.105,.34,[0,-.22,0]);
+  ellipsoid(group,shirtLight,[0,-.43,0],[.105,.12,.11]);
+  capsule(group,skin,.075,.31,[0,-.65,0]);
+  ellipsoid(group,skinLight,[0,-.88,.015],[.085,.12,.075]);
+  group.position.set(x,1.58,0); player.add(group);
+}
+makeArm(leftArm,-.43); makeArm(rightArm,.43);
+// Neck and proportioned head.
+capsule(player,skin,.105,.18,[0,1.79,0]);
+const headGroup=new THREE.Group();
+ellipsoid(headGroup,skinLight,[0,0,0],[.235,.305,.215],28);
+// Jaw and cheeks give the face a more natural silhouette.
+ellipsoid(headGroup,skin,[0,-.105,.035],[.19,.17,.185],24);
+ellipsoid(headGroup,skinLight,[-.145,-.035,.125],[.09,.105,.075]);
+ellipsoid(headGroup,skinLight,[.145,-.035,.125],[.09,.105,.075]);
+// Ears on both sides.
+for(const side of [-1,1]){
+  ellipsoid(headGroup,skin,[side*.235,-.015,0],[.052,.085,.055]);
+  ellipsoid(headGroup,skinDark,[side*.246,-.015,.043],[.018,.045,.022],12);
+}
+// Eyes, brows, nose and mouth face toward the camera/front (-Z).
+for(const x of [-.085,.085]){
+  ellipsoid(headGroup,skinDark,[x,.055,.183],[.052,.028,.024],16);
+  ellipsoid(headGroup,eyeWhite,[x,.025,.195],[.042,.025,.018],16);
+  ellipsoid(headGroup,iris,[x,.025,.211],[.018,.019,.01],12);
+  ellipsoid(headGroup,black,[x,.025,.219],[.009,.012,.006],10);
+  ellipsoid(headGroup,skinDark,[x,.095,.185],[.052,.012,.018],12);
+}
+ellipsoid(headGroup,skinLight,[0,-.015,.222],[.038,.065,.045],16);
+ellipsoid(headGroup,skinDark,[-.018,-.052,.249],[.012,.009,.012],10);
+ellipsoid(headGroup,skinDark,[.018,-.052,.249],[.012,.009,.012],10);
+ellipsoid(headGroup,skinDark,[0,-.125,.205],[.055,.012,.012],16);
+ellipsoid(headGroup,skinLight,[0,-.14,.205],[.042,.009,.01],16);
+// Short natural textured afro haircut, built from overlapping curls.
+ellipsoid(headGroup,hairMat,[0,.225,-.005],[.245,.16,.225],24);
+for(let row=0;row<3;row++){
+  const count=row===0?15:12;
+  for(let i=0;i<count;i++){
+    const a=(i/count)*Math.PI*2+(row%2)*.18;
+    const x=Math.cos(a)*(.19-row*.012);
+    const z=Math.sin(a)*(.18-row*.012);
+    ellipsoid(headGroup,(i+row)%4===0?hairHighlight:hairMat,[x,.19-row*.045,z],[.045,.052,.045],10);
+  }
+}
+headGroup.position.set(0,2.02,0); headGroup.rotation.x=-.03; player.add(headGroup);
+// Small clothing details: sleeves, cuffs, belt and shirt hem.
+for(const x of [-.43,.43]){
+  ellipsoid(player,shirtLight,[x,1.48,0],[.12,.13,.12]);
+}
+const belt=new THREE.Mesh(new THREE.BoxGeometry(.48,.045,.31),mat(0x161b20));
+belt.position.y=.99; player.add(belt);
+const shadowRing=new THREE.Mesh(new THREE.CircleGeometry(.66,32),new THREE.MeshBasicMaterial({color:0x65e0d3,transparent:true,opacity:.14}));
 shadowRing.rotation.x=-Math.PI/2; shadowRing.position.y=.025; player.add(shadowRing);
 player.position.set(0,0,9); scene.add(player);
 
