@@ -1,6 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 const root = document.querySelector("#scene");
+if (!root) throw new Error("World scene container is missing.");
 const message = document.querySelector("#world-message");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9dbbc5);
@@ -79,6 +80,8 @@ for(let i=-120;i<=120;i+=15){
 
 const buildingColors=[0xcbbba2,0xd8d2c5,0x9eafb0,0xb88f70,0xc7c5b9,0xd7b98b];
 const buildingMats=buildingColors.map(c=>mat(c,.88));
+const enterableDoors=[];
+const interiors=[];
 const glass=mat(0x315568,.28,{metalness:.25});
 const roofMat=mat(0x41494b,.92);
 const trimMat=mat(0xebe1cc,.8);
@@ -98,9 +101,31 @@ function building(x,z,w,d,h,index){
       sill.position.set(px,y-.58,d/2+.07); group.add(sill);
     }
   }
-  const door=new THREE.Mesh(new THREE.BoxGeometry(1.15,2.1,.12),mat(0x554536));
-  door.position.set(0,1.05,d/2+.07); group.add(door);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(1.15,2.1,.16),mat(0x554536));
+  door.position.set(0,1.05,d/2+.12); door.castShadow=true; group.add(door);
+  const handle=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),mat(0xd7b66e,.35,{metalness:.65}));
+  handle.position.set(.34,1.05,d/2+.22); group.add(handle);
+  const interior=new THREE.Group();
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(Math.max(5,w-1),.16,Math.max(5,d-1)),mat(0x88745d));
+  floor.position.y=.08; floor.receiveShadow=true; interior.add(floor);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(Math.max(5,w-1),2.8,.16),mat(0xd4c4a8));
+  back.position.set(0,1.48,-Math.max(5,d-1)/2); interior.add(back);
+  const sideMat=mat(0xc8b89e);
+  for(const side of [-1,1]){
+    const wall=new THREE.Mesh(new THREE.BoxGeometry(.16,2.8,Math.max(5,d-1)),sideMat);
+    wall.position.set(side*Math.max(5,w-1)/2,1.48,0); interior.add(wall);
+  }
+  const ceiling=new THREE.Mesh(new THREE.BoxGeometry(Math.max(5,w-1),.14,Math.max(5,d-1)),mat(0xeee5d4));
+  ceiling.position.y=2.88; interior.add(ceiling);
+  const couch=new THREE.Mesh(new THREE.BoxGeometry(1.9,.55,.75),mat(0x49615c));
+  couch.position.set(-.7,.42,-.65); interior.add(couch);
+  const table=new THREE.Mesh(new THREE.BoxGeometry(1.1,.12,.7),mat(0x65452f));
+  table.position.set(.8,.55,.35); interior.add(table);
+  const lamp=new THREE.PointLight(0xffd99b,1.2,14); lamp.position.set(0,2.45,0); interior.add(lamp);
+  interior.visible=false; scene.add(interior);
   group.position.set(x,0,z); scene.add(group);
+  enterableDoors.push({x:x,z:z+d/2+.9,group,door,interior,w,d});
+  interiors.push(interior);
 }
 let seed=37;
 function rand(){seed=(seed*9301+49297)%233280;return seed/233280;}
@@ -223,9 +248,40 @@ shadowRing.rotation.x=-Math.PI/2; shadowRing.position.y=.025; player.add(shadowR
 player.position.set(0,0,9); scene.add(player);
 
 const keys=new Set(),touch=new Set();
+let insideHouse=null;
+const interactBtn=document.querySelector("#interact-btn");
+const cityPicker=document.querySelector("#city-picker");
+function showMessage(text){ if(!message)return; message.textContent=text; message.classList.remove("hidden"); }
+function enterOrExitHouse(){
+  if(insideHouse){
+    insideHouse.interior.visible=false;
+    player.position.set(insideHouse.x,0,insideHouse.z+2.4);
+    insideHouse=null; showMessage("You stepped outside."); return;
+  }
+  let nearest=null,dist=Infinity;
+  for(const item of enterableDoors){const d=Math.hypot(player.position.x-item.x,player.position.z-item.z);if(d<dist){dist=d;nearest=item;}}
+  if(nearest&&dist<3.3){
+    insideHouse=nearest; nearest.interior.visible=true;
+    player.position.set(nearest.x,0,nearest.z-1.2);
+    player.rotation.y=Math.PI; showMessage("Inside house · Tap EXIT HOUSE to leave.");
+  } else showMessage("Move closer to a house entrance first.");
+}
+if(interactBtn) interactBtn.addEventListener("click",enterOrExitHouse);
+if(cityPicker) cityPicker.addEventListener("change",()=>{
+  const option=cityPicker.options[cityPicker.selectedIndex];
+  const city=cityPicker.value;
+  const country=option?.dataset.country||"Nigeria";
+  localStorage.setItem("wlsCity",city);
+  const label=document.querySelector("#location-label");
+  if(label)label.textContent=city.toUpperCase()+" · "+country.toUpperCase();
+  const palettes={Lagos:[0x91b4c3,0x8eb0bd],Abuja:[0xb8c3b8,0xa4b6ad],Kano:[0xd0b38a,0xc8a77b],Accra:[0x9ebbc0,0x8db3b9],London:[0x9baeb9,0x9baeb9],"New York":[0x9aafc0,0x9aafc0]};
+  const palette=palettes[city]||palettes.Lagos; scene.background.setHex(palette[0]); scene.fog.color.setHex(palette[1]);
+  showMessage("Location selected: "+city+", "+country+". Explore the district.");
+});
 addEventListener("keydown",e=>{
   const key=e.key.toLowerCase();
   if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift"].includes(key)){keys.add(key);e.preventDefault();}
+  if(key==="e"&&!e.repeat)enterOrExitHouse();
 });
 addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 document.querySelectorAll("[data-move]").forEach(btn=>{
@@ -279,6 +335,7 @@ function animate(){
       player.position.z+=(-side*sin-forward*cos)*speed;
       player.position.x=THREE.MathUtils.clamp(player.position.x,-118,118);
       player.position.z=THREE.MathUtils.clamp(player.position.z,-118,118);
+      if(insideHouse){player.position.x=THREE.MathUtils.clamp(player.position.x,insideHouse.x-insideHouse.w/2+1,insideHouse.x+insideHouse.w/2-1);player.position.z=THREE.MathUtils.clamp(player.position.z,insideHouse.z-insideHouse.d/2+1,insideHouse.z+insideHouse.d/2-1);}
       player.rotation.y=Math.atan2(-side,forward)+yaw;
       const stride=clock.elapsedTime*11;
       leftLeg.rotation.x=Math.sin(stride)*.65;
@@ -291,7 +348,7 @@ function animate(){
       leftArm.rotation.x*=.78; rightArm.rotation.x*=.78;
       torso.position.y=THREE.MathUtils.lerp(torso.position.y,1.18,.15);
     }
-    const distance=10.5;
+    const distance=insideHouse?5.5:10.5;
     const target=new THREE.Vector3(
       player.position.x+Math.sin(yaw)*distance,
       player.position.y+5.2,
@@ -299,6 +356,10 @@ function animate(){
     );
     camera.position.lerp(target,.09);
     camera.lookAt(player.position.x,1.15,player.position.z);
+  }
+  if(interactBtn){
+    if(insideHouse){interactBtn.textContent="EXIT HOUSE";interactBtn.classList.add("available");}
+    else {let close=false;for(const item of enterableDoors){if(Math.hypot(player.position.x-item.x,player.position.z-item.z)<3.3){close=true;break;}}interactBtn.textContent=close?"ENTER HOUSE":"INTERACT";interactBtn.classList.toggle("available",close);}
   }
   renderer.render(scene,camera);
 }
@@ -309,5 +370,10 @@ addEventListener("resize",()=>{
   renderer.setSize(innerWidth,innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
 });
-document.querySelector("#location-label").textContent=(localStorage.getItem("wlsCity")||"LAGOS").toUpperCase()+" · MAINLAND";
-message.textContent="Move with WASD / arrows. Drag the screen to look around.";
+const savedCity=localStorage.getItem("wlsCity")||"Lagos";
+if(cityPicker)cityPicker.value=savedCity;
+const savedOption=cityPicker?.options[cityPicker.selectedIndex];
+const savedCountry=savedOption?.dataset.country||"Nigeria";
+const locationLabel=document.querySelector("#location-label");
+if(locationLabel)locationLabel.textContent=savedCity.toUpperCase()+" · "+savedCountry.toUpperCase();
+showMessage("Explore the city. Approach a front door and press E to enter.");
