@@ -154,8 +154,10 @@ function makeLeg(group,x){
 }
 makeLeg(leftLeg,-.18); makeLeg(rightLeg,.18);
 // Natural torso silhouette, shoulders, waist and clothing details.
-ellipsoid(player,shirt,[0,1.31,0],[.36,.48,.205],24);
-ellipsoid(player,shirtLight,[0,1.62,0],[.39,.19,.22],20);
+const torso=new THREE.Group();
+ellipsoid(torso,shirt,[0,0,0],[.36,.48,.205],24);
+ellipsoid(torso,shirtLight,[0,.31,0],[.39,.19,.22],20);
+torso.position.y=1.31; player.add(torso);
 ellipsoid(player,trousers,[0,.91,0],[.29,.17,.19],20);
 const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.025,8,24),mat(0xc4c9c5));
 collar.position.set(0,1.68,.015); player.add(collar);
