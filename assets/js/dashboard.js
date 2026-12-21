@@ -1,0 +1,1 @@
+const name=localStorage.getItem("wlsPlayerName")||"Player";document.querySelector("#welcome-name").textContent=name;document.querySelector("#player-chip").textContent=name.toUpperCase();if(!localStorage.getItem("wlsPlayerName"))location.replace("login.html");
