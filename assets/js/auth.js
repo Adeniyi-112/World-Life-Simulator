@@ -1,0 +1,1 @@
+const form=document.querySelector("#guest-form");form?.addEventListener("submit",event=>{event.preventDefault();const name=document.querySelector("#player-name").value.trim();if(name.length<3)return;localStorage.setItem("wlsPlayerName",name);location.href="character.html";});
