@@ -122,9 +122,9 @@ function building(x,z,w,d,h,index){
   const table=new THREE.Mesh(new THREE.BoxGeometry(1.1,.12,.7),mat(0x65452f));
   table.position.set(.8,.55,.35); interior.add(table);
   const lamp=new THREE.PointLight(0xffd99b,1.2,14); lamp.position.set(0,2.45,0); interior.add(lamp);
-  interior.visible=false; scene.add(interior);
+  interior.visible=false; interior.position.set(x,0,z); scene.add(interior);
   group.position.set(x,0,z); scene.add(group);
-  enterableDoors.push({x:x,z:z+d/2+.9,group,door,interior,w,d});
+  enterableDoors.push({x:x,z:z+d/2+.9,centerZ:z,group,door,interior,w,d});
   interiors.push(interior);
 }
 let seed=37;
@@ -262,7 +262,7 @@ function enterOrExitHouse(){
   for(const item of enterableDoors){const d=Math.hypot(player.position.x-item.x,player.position.z-item.z);if(d<dist){dist=d;nearest=item;}}
   if(nearest&&dist<3.3){
     insideHouse=nearest; nearest.interior.visible=true;
-    player.position.set(nearest.x,0,nearest.z-1.2);
+    player.position.set(nearest.x,0,nearest.centerZ+nearest.d/2-1.5);
     player.rotation.y=Math.PI; showMessage("Inside house · Tap EXIT HOUSE to leave.");
   } else showMessage("Move closer to a house entrance first.");
 }
@@ -335,7 +335,7 @@ function animate(){
       player.position.z+=(-side*sin-forward*cos)*speed;
       player.position.x=THREE.MathUtils.clamp(player.position.x,-118,118);
       player.position.z=THREE.MathUtils.clamp(player.position.z,-118,118);
-      if(insideHouse){player.position.x=THREE.MathUtils.clamp(player.position.x,insideHouse.x-insideHouse.w/2+1,insideHouse.x+insideHouse.w/2-1);player.position.z=THREE.MathUtils.clamp(player.position.z,insideHouse.z-insideHouse.d/2+1,insideHouse.z+insideHouse.d/2-1);}
+      if(insideHouse){player.position.x=THREE.MathUtils.clamp(player.position.x,insideHouse.x-insideHouse.w/2+1,insideHouse.x+insideHouse.w/2-1);player.position.z=THREE.MathUtils.clamp(player.position.z,insideHouse.centerZ-insideHouse.d/2+1,insideHouse.centerZ+insideHouse.d/2-1);}
       player.rotation.y=Math.atan2(-side,forward)+yaw;
       const stride=clock.elapsedTime*11;
       leftLeg.rotation.x=Math.sin(stride)*.65;
